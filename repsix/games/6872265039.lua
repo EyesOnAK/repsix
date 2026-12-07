@@ -866,7 +866,7 @@ Run(function()
 	            local Path: string = `{vape.Directory}/libraries/replay.lua`
 	            if not isfile(Path) then
 	                local Downloaded: boolean, Response: any = pcall(function()
-	                    return game:HttpGet("https://raw.githubusercontent.com/EyesOnAK/repsix/main/libraries/replay.lua", true)
+	                    return game:HttpGet("https://raw.githubusercontent.com/EyesOnAK/repsix/main/repsix/libraries/replay.lua", true)
 	                end)
 	                if not Downloaded or type(Response) ~= "string" or Response == "404: Not Found" then
 	                    return nil, "download failed"

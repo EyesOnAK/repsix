@@ -202,7 +202,7 @@ local function GetFeatureTag(Name: string)
 
         if not isfile(`{vape.Directory}/features.json`) then
             pcall(function()
-                writefile(`{vape.Directory}/features.json`, game:HttpGet("https://raw.githubusercontent.com/EyesOnAK/repsix/main/features.json", true))
+                writefile(`{vape.Directory}/features.json`, game:HttpGet("https://raw.githubusercontent.com/EyesOnAK/repsix/main/repsix/features.json", true))
             end)
         end
 
@@ -902,7 +902,7 @@ do
             CreateDownloader(FilePath)
 
             local Success, Data = pcall(function()
-                return game:HttpGet(`https://raw.githubusercontent.com/EyesOnAK/repsix/main/{select(1, FilePath:gsub(`^{vape.Directory}/`, ""))}`, true)
+                return game:HttpGet(`https://raw.githubusercontent.com/EyesOnAK/repsix/main/repsix/{select(1, FilePath:gsub(`^{vape.Directory}/`, ""))}`, true)
             end)
 
             if not Success or Data == "404: Not Found" then
@@ -2614,7 +2614,7 @@ function vape:LoadGUI()
 	        if shared.VapeDeveloper then
 	            loadstring(readfile(`{vape.Directory}/init.lua`), "init")(License)
 	        else
-	            loadstring(game:HttpGet("https://raw.githubusercontent.com/EyesOnAK/repsix/main/init.lua", true), "init")(License)
+	            loadstring(game:HttpGet("https://raw.githubusercontent.com/EyesOnAK/repsix/main/repsix/init.lua", true), "init")(License)
 	        end
 	    end,
 	    Tooltip = "This will set your profile to the default settings of Vape"
@@ -2806,7 +2806,7 @@ function vape:LoadGUI()
 	        if shared.VapeDeveloper then
 	            loadstring(readfile(`{vape.Directory}/init.lua`), "init")(License)
 	        else
-	            loadstring(game:HttpGet("https://raw.githubusercontent.com/EyesOnAK/repsix/main/init.lua", true), "init")(License)
+	            loadstring(game:HttpGet("https://raw.githubusercontent.com/EyesOnAK/repsix/main/repsix/init.lua", true), "init")(License)
 	        end
 	    end,
 	    Tooltip = "Reloads vape for debugging purposes"
@@ -4116,7 +4116,7 @@ function vape:LoadGUI()
 		
 		    if not isfile(LibraryPath) then
 		        local Success, Response = pcall(function()
-		            return game:HttpGet("https://raw.githubusercontent.com/EyesOnAK/repsix/main/libraries/assistant.lua", true)
+		            return game:HttpGet("https://raw.githubusercontent.com/EyesOnAK/repsix/main/repsix/libraries/assistant.lua", true)
 		        end)
 		
 		        if not Success or Response == "404: Not Found" then

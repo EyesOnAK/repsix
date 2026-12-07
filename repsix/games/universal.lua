@@ -15,7 +15,7 @@ end
 local function DownloadFile(Path: string, Func)
     if not isfile(Path) then
         local Success, Response = pcall(function()
-            return game:HttpGet(`https://raw.githubusercontent.com/EyesOnAK/repsix/main/{select(1, Path:gsub(`^{vape.Directory}/`, ""))}`, true)
+            return game:HttpGet(`https://raw.githubusercontent.com/EyesOnAK/repsix/main/repsix/{select(1, Path:gsub(`^{vape.Directory}/`, ""))}`, true)
         end)
         if not Success or Response == "404: Not Found" then
             error(Response)

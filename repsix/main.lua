@@ -11,7 +11,7 @@ end
 
 if Queue and not shared.RepTeleportQueued then
     shared.RepTeleportQueued = true
-    local Source: string = 'game:HttpGet("https://raw.githubusercontent.com/EyesOnAK/repsix/main/init.lua", true)'
+    local Source: string = 'game:HttpGet("https://raw.githubusercontent.com/EyesOnAK/repsix/main/repsix/init.lua", true)'
     local Script: string = `loadstring({Source}, "init")()`
     pcall(Queue, Script)
 end
