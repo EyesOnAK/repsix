@@ -11361,3 +11361,506 @@ Run(function()
 	    Default = 12
 	})
 end)
+
+Run(function()
+	local Shader
+	local Mode
+	local RemoveClouds
+	local CloudSize
+	local CloudTransparency
+	local Water
+
+	local ShaderModule = {}
+	local lightingService = game:GetService("Lighting")
+	local playersService = game:GetService("Players")
+	local collectionService = game:GetService("CollectionService")
+	local localPlayer = playersService.LocalPlayer
+
+	local newObjects = {}
+	local oldObjects = {}
+	local preservedClouds = setmetatable({}, {__mode = "k"})
+	local preservedCloudParts = setmetatable({}, {__mode = "k"})
+	local timeConnection
+	local currentCloud
+	local originalSettings = {}
+	local waterConnection
+	local waterTask
+
+	function ShaderModule.saveOriginalSettings()
+		originalSettings = {
+			Ambient = lightingService.Ambient,
+			Brightness = lightingService.Brightness,
+			ColorShift_Bottom = lightingService.ColorShift_Bottom,
+			ColorShift_Top = lightingService.ColorShift_Top,
+			EnvironmentDiffuseScale = lightingService.EnvironmentDiffuseScale,
+			EnvironmentSpecularScale = lightingService.EnvironmentSpecularScale,
+			GlobalShadows = lightingService.GlobalShadows,
+			OutdoorAmbient = lightingService.OutdoorAmbient,
+			ShadowSoftness = lightingService.ShadowSoftness,
+			Technology = lightingService.Technology,
+			ClockTime = lightingService.ClockTime,
+			GeographicLatitude = lightingService.GeographicLatitude,
+		}
+	end
+
+	function ShaderModule.removeOldLightingObject(object)
+		if table.find(newObjects, object) then return end
+
+		if object:IsA("Sky") or object:IsA("Atmosphere") or object:IsA("BloomEffect")
+			or object:IsA("DepthOfFieldEffect") or object:IsA("ColorCorrectionEffect")
+			or object:IsA("SunRaysEffect") or object:IsA("Clouds") then
+			if object.Parent then
+				table.insert(oldObjects, object)
+				object.Parent = game
+			end
+		end
+	end
+
+	function ShaderModule.removeWorkspaceClouds()
+		if workspace:FindFirstChild("Clouds") then
+			for _, object in ipairs(workspace.Clouds:GetChildren()) do
+				if object:IsA("Part") then
+					if not preservedCloudParts[object] then
+						preservedCloudParts[object] = {
+							Transparency = object.Transparency,
+							LocalTransparencyModifier = object.LocalTransparencyModifier,
+						}
+					end
+					object.Transparency = 1
+				end
+			end
+		end
+
+		for _, object in ipairs(workspace:GetDescendants()) do
+			if object:IsA("Clouds") then
+				if object ~= currentCloud and not preservedClouds[object] then
+					preservedClouds[object] = {
+						Parent = object.Parent,
+						Enabled = object.Enabled,
+						Cover = object.Cover,
+						Density = object.Density,
+						Color = object.Color,
+					}
+					pcall(function() object.Parent = game end)
+				end
+			end
+		end
+	end
+
+	function ShaderModule.clearEffects()
+		if timeConnection then
+			timeConnection:Disconnect()
+			timeConnection = nil
+		end
+
+		for _, obj in ipairs(newObjects) do
+			if obj and obj.Parent then obj:Destroy() end
+		end
+		table.clear(newObjects)
+
+		if currentCloud then
+			currentCloud:Destroy()
+			currentCloud = nil
+		end
+	end
+
+	function ShaderModule.restoreAll()
+		ShaderModule.clearEffects()
+
+		if waterConnection then
+			waterConnection:Disconnect()
+			waterConnection = nil
+		end
+		if waterTask then
+			pcall(task.cancel, waterTask)
+			waterTask = nil
+		end
+
+		if localPlayer.Character then
+			local humanoid = localPlayer.Character:FindFirstChildOfClass("Humanoid")
+			if humanoid then
+				humanoid:SetStateEnabled(Enum.HumanoidStateType.Swimming, true)
+			end
+		end
+
+		for _, obj in ipairs(oldObjects) do
+			if obj then
+				pcall(function() obj.Parent = lightingService end)
+			end
+		end
+		table.clear(oldObjects)
+
+		for obj, data in pairs(preservedClouds) do
+			if obj then
+				pcall(function()
+					obj.Parent = data.Parent
+					obj.Enabled = data.Enabled
+					obj.Cover = data.Cover
+					obj.Density = data.Density
+					obj.Color = data.Color
+				end)
+			end
+		end
+		table.clear(preservedClouds)
+
+		for obj, data in pairs(preservedCloudParts) do
+			if obj and obj.Parent then
+				pcall(function()
+					obj.Transparency = data.Transparency
+					obj.LocalTransparencyModifier = data.LocalTransparencyModifier
+				end)
+			end
+		end
+		table.clear(preservedCloudParts)
+
+		for prop, val in pairs(originalSettings) do
+			pcall(function()
+				lightingService[prop] = val
+			end)
+		end
+	end
+
+	function ShaderModule.applyBlavish(removeClouds)
+		ShaderModule.clearEffects()
+
+		for _, object in ipairs(lightingService:GetChildren()) do
+			ShaderModule.removeOldLightingObject(object)
+		end
+
+		if removeClouds then ShaderModule.removeWorkspaceClouds() end
+
+		lightingService.ClockTime = 6.1
+
+		local sky = Instance.new("Sky", lightingService)
+		sky.SkyboxBk = "rbxassetid://8139677359"
+		sky.SkyboxDn = "rbxassetid://8139677253"
+		sky.SkyboxFt = "rbxassetid://8139677111"
+		sky.SkyboxLf = "rbxassetid://8139676988"
+		sky.SkyboxRt = "rbxassetid://8139676842"
+		sky.SkyboxUp = "rbxassetid://8139676647"
+		sky.SunTextureId = "rbxassetid://6196665106"
+		sky.MoonTextureId = "rbxassetid://8139665943"
+		sky.StarCount = 50
+		sky.SunAngularSize = 0
+		sky.MoonAngularSize = 0
+		table.insert(newObjects, sky)
+
+		local colorCorrection = Instance.new("ColorCorrectionEffect", lightingService)
+		colorCorrection.Enabled = false
+		colorCorrection.Brightness = 0
+		colorCorrection.Contrast = 0.1
+		colorCorrection.Saturation = 0
+		colorCorrection.TintColor = Color3.fromHSV(0.80625, 1, 1)
+		table.insert(newObjects, colorCorrection)
+
+		local sunRays = Instance.new("SunRaysEffect", lightingService)
+		sunRays.Enabled = false
+		sunRays.Intensity = 0
+		sunRays.Spread = 0
+		table.insert(newObjects, sunRays)
+
+		local bloom = Instance.new("BloomEffect", lightingService)
+		bloom.Enabled = false
+		bloom.Intensity = 0
+		bloom.Size = 0
+		bloom.Threshold = 0
+		table.insert(newObjects, bloom)
+
+		local depthOfField = Instance.new("DepthOfFieldEffect", lightingService)
+		depthOfField.Enabled = false
+		depthOfField.FarIntensity = 0
+		depthOfField.FocusDistance = 0
+		depthOfField.InFocusRadius = 0
+		depthOfField.NearIntensity = 0
+		table.insert(newObjects, depthOfField)
+
+		local atmosphere = Instance.new("Atmosphere", lightingService)
+		atmosphere.Density = 0.1
+		atmosphere.Offset = 0
+		atmosphere.Color = Color3.fromHSV(0.59375, 1, 1)
+		atmosphere.Decay = Color3.fromHSV(0.44, 1, 1)
+		atmosphere.Glare = 0.1
+		atmosphere.Haze = 0
+		table.insert(newObjects, atmosphere)
+	end
+
+	function ShaderModule.applyRealistic(removeClouds, cloudSize, cloudTransparency)
+		ShaderModule.clearEffects()
+
+		for _, object in ipairs(lightingService:GetChildren()) do
+			ShaderModule.removeOldLightingObject(object)
+		end
+
+		lightingService.Ambient = Color3.fromRGB(55, 55, 55)
+		lightingService.Brightness = 2.5
+		lightingService.ColorShift_Bottom = Color3.fromRGB(150, 100, 170)
+		lightingService.ColorShift_Top = Color3.fromRGB(140, 120, 210)
+		lightingService.EnvironmentDiffuseScale = 0.9
+		lightingService.EnvironmentSpecularScale = 0.9
+		lightingService.GlobalShadows = true
+		lightingService.OutdoorAmbient = Color3.fromRGB(55, 55, 55)
+		lightingService.ShadowSoftness = 0.15
+		lightingService.Technology = Enum.Technology.ShadowMap
+		lightingService.ClockTime = 6.47
+		lightingService.GeographicLatitude = -7
+
+		timeConnection = lightingService:GetPropertyChangedSignal("ClockTime"):Connect(function()
+			if lightingService.ClockTime ~= 6.47 then
+				lightingService.ClockTime = 6.47
+			end
+		end)
+
+		local atmosphere = Instance.new("Atmosphere", lightingService)
+		atmosphere.Density = 0.35
+		atmosphere.Offset = 0.3
+		atmosphere.Color = Color3.fromRGB(185, 185, 185)
+		atmosphere.Decay = Color3.fromRGB(95, 102, 115)
+		atmosphere.Glare = 0
+		atmosphere.Haze = 0
+		table.insert(newObjects, atmosphere)
+
+		local sky = Instance.new("Sky", lightingService)
+		sky.MoonAngularSize = 0
+		sky.MoonTextureId = ""
+		sky.SkyboxBk = "rbxassetid://158422743"
+		sky.SkyboxDn = "rbxassetid://158422584"
+		sky.SkyboxFt = "rbxassetid://158423013"
+		sky.SkyboxLf = "rbxassetid://158423239"
+		sky.SkyboxRt = "rbxassetid://158422849"
+		sky.SkyboxUp = "rbxassetid://158422277"
+		sky.StarCount = 2800
+		sky.SunAngularSize = 2
+		sky.SunTextureId = ""
+		table.insert(newObjects, sky)
+
+		local bloom = Instance.new("BloomEffect", lightingService)
+		bloom.Enabled = true
+		bloom.Intensity = 0.4
+		bloom.Size = 22
+		bloom.Threshold = 2.2
+		table.insert(newObjects, bloom)
+
+		local depthOfField = Instance.new("DepthOfFieldEffect", lightingService)
+		depthOfField.Enabled = false
+		table.insert(newObjects, depthOfField)
+
+		if removeClouds then ShaderModule.removeWorkspaceClouds() end
+
+		local terrain = workspace:FindFirstChildOfClass("Terrain")
+		if terrain then
+			local existingCloud = terrain:FindFirstChild("MadeCloud")
+			if existingCloud then existingCloud:Destroy() end
+
+			currentCloud = Instance.new("Clouds", terrain)
+			currentCloud.Name = "MadeCloud"
+			currentCloud.Enabled = true
+			currentCloud.Cover = math.clamp(cloudSize or 0.8, 0, 1)
+			currentCloud.Density = 1 - math.clamp(cloudTransparency or 0.1, 0, 1)
+			currentCloud.Color = Color3.new(1, 1, 1)
+		end
+	end
+
+	local function getBedwarsMapBounds(worlds)
+		local bounds = {
+			minX = math.huge, maxX = -math.huge, minZ = math.huge, maxZ = -math.huge,
+			lowestSurfaceY = math.huge, count = 0
+		}
+
+		for _, block in ipairs(collectionService:GetTagged("block")) do
+			if block and block.Parent and block:IsA("BasePart") and block:IsDescendantOf(worlds) then
+				local position = block.Position
+				local halfSize = block.Size * 0.5
+				local cframe = block.CFrame
+
+				local extentX = math.abs(cframe.RightVector.X) * halfSize.X + math.abs(cframe.UpVector.X) * halfSize.Y + math.abs(cframe.LookVector.X) * halfSize.Z
+				local extentY = math.abs(cframe.RightVector.Y) * halfSize.X + math.abs(cframe.UpVector.Y) * halfSize.Y + math.abs(cframe.LookVector.Y) * halfSize.Z
+				local extentZ = math.abs(cframe.RightVector.Z) * halfSize.X + math.abs(cframe.UpVector.Z) * halfSize.Y + math.abs(cframe.LookVector.Z) * halfSize.Z
+
+				bounds.minX = math.min(bounds.minX, position.X - extentX)
+				bounds.maxX = math.max(bounds.maxX, position.X + extentX)
+				bounds.minZ = math.min(bounds.minZ, position.Z - extentZ)
+				bounds.maxZ = math.max(bounds.maxZ, position.Z + extentZ)
+				bounds.lowestSurfaceY = math.min(bounds.lowestSurfaceY, position.Y + extentY)
+				bounds.count += 1
+			end
+		end
+
+		if bounds.count == 0 or bounds.minX == math.huge then return nil end
+
+		bounds.spanX = bounds.maxX - bounds.minX
+		bounds.spanZ = bounds.maxZ - bounds.minZ
+		bounds.centerX = (bounds.minX + bounds.maxX) * 0.5
+		bounds.centerZ = (bounds.minZ + bounds.maxZ) * 0.5
+		return bounds
+	end
+
+	function ShaderModule.applyWater()
+		local terrain = workspace:FindFirstChildOfClass("Terrain")
+		if not terrain then return end
+
+		local function disableSwimming(char)
+			local humanoid = char:WaitForChild("Humanoid", 5)
+			if humanoid then
+				humanoid:SetStateEnabled(Enum.HumanoidStateType.Swimming, false)
+			end
+		end
+
+		if localPlayer.Character then disableSwimming(localPlayer.Character) end
+		if waterConnection then waterConnection:Disconnect() end
+		waterConnection = localPlayer.CharacterAdded:Connect(disableSwimming)
+
+		if waterTask then pcall(task.cancel, waterTask) end
+
+		if game.PlaceId ~= 6872265039 then
+			waterTask = task.spawn(function()
+				local mapReadySince = 0
+				local lastSignature = ""
+
+				while Shader.Enabled and Water.Enabled do
+					local mapRoot = workspace:FindFirstChild("Map")
+					local worlds = mapRoot and mapRoot:FindFirstChild("Worlds")
+					local team = localPlayer:GetAttribute("Team")
+
+					if worlds and #worlds:GetChildren() > 0 and team and team ~= 0 and team ~= "" then
+						local root = localPlayer.Character and localPlayer.Character:FindFirstChild("HumanoidRootPart")
+						if root then
+							local bounds = getBedwarsMapBounds(worlds)
+
+							if bounds and bounds.count >= 8 then
+								local currentSignature = bounds.count .. ":" .. bounds.lowestSurfaceY
+								local now = tick()
+
+								if lastSignature ~= currentSignature then
+									lastSignature = currentSignature
+									mapReadySince = now
+								elseif mapReadySince > 0 and now - mapReadySince >= 1.0 then
+									local waterY = math.min(bounds.lowestSurfaceY - 4, root.Position.Y - 16)
+									pcall(function()
+										terrain:FillBlock(CFrame.new(bounds.centerX, waterY, bounds.centerZ), Vector3.new(5000, 0.01, 5000), Enum.Material.Water)
+										terrain.WaterColor = Color3.fromRGB(0, 50, 60)
+										terrain.WaterReflectance = 0.7
+										terrain.WaterTransparency = 0.25
+										terrain.WaterWaveSize = 0.13
+										terrain.WaterWaveSpeed = 8
+									end)
+									break
+								end
+							else
+								mapReadySince = 0
+							end
+						end
+					else
+						mapReadySince = 0
+					end
+					task.wait(0.25)
+				end
+			end)
+		else
+			local lowestY = 0
+			if localPlayer.Character and localPlayer.Character:FindFirstChild("HumanoidRootPart") then
+				lowestY = localPlayer.Character.HumanoidRootPart.Position.Y - 50
+			end
+
+			pcall(function()
+				terrain:FillBlock(CFrame.new(0, lowestY, 0), Vector3.new(5000, 0.01, 5000), Enum.Material.Water)
+				terrain.WaterColor = Color3.fromRGB(0, 50, 60)
+				terrain.WaterReflectance = 0.7
+				terrain.WaterTransparency = 0.25
+				terrain.WaterWaveSize = 0.13
+				terrain.WaterWaveSpeed = 8
+			end)
+		end
+	end
+
+	local function ApplyShader()
+		if not Shader.Enabled then return end
+		if Mode.Value == "Realistic" then
+			ShaderModule.applyRealistic(RemoveClouds.Enabled, CloudSize.Value / 100, CloudTransparency.Value / 100)
+		else
+			ShaderModule.applyBlavish(RemoveClouds.Enabled)
+		end
+		if Water.Enabled then
+			ShaderModule.applyWater()
+		end
+	end
+
+	Shader = vape.Categories.Render:CreateModule({
+		Name = "Shader",
+		Function = function(Callback: boolean)
+			if Callback then
+				ShaderModule.saveOriginalSettings()
+				ApplyShader()
+			else
+				ShaderModule.restoreAll()
+			end
+		end,
+		Tooltip = "Applies custom sky, lighting, clouds, and water shaders"
+	})
+
+	Mode = Shader:CreateDropdown({
+		Name = "Mode",
+		List = {"Realistic", "Blavish"},
+		Default = "Realistic",
+		Function = function(Val: string)
+			if CloudSize and CloudSize.Object then
+				CloudSize.Object.Visible = Val == "Realistic"
+			end
+			if CloudTransparency and CloudTransparency.Object then
+				CloudTransparency.Object.Visible = Val == "Realistic"
+			end
+			ApplyShader()
+		end
+	})
+
+	RemoveClouds = Shader:CreateToggle({
+		Name = "Remove Clouds",
+		Default = true,
+		Function = ApplyShader
+	})
+
+	CloudSize = Shader:CreateSlider({
+		Name = "Cloud Size",
+		Min = 0,
+		Max = 100,
+		Default = 80,
+		Suffix = "%",
+		Function = function(Val: number)
+			if currentCloud and Shader.Enabled then
+				currentCloud.Cover = math.clamp(Val / 100, 0, 1)
+			end
+		end
+	})
+
+	CloudTransparency = Shader:CreateSlider({
+		Name = "Cloud Transparency",
+		Min = 0,
+		Max = 100,
+		Default = 10,
+		Suffix = "%",
+		Function = function(Val: number)
+			if currentCloud and Shader.Enabled then
+				currentCloud.Density = 1 - math.clamp(Val / 100, 0, 1)
+			end
+		end
+	})
+
+	Water = Shader:CreateToggle({
+		Name = "Water",
+		Default = false,
+		Function = function(Val: boolean)
+			if not Shader.Enabled then return end
+			if Val then
+				ShaderModule.applyWater()
+			else
+				if waterConnection then
+					waterConnection:Disconnect()
+					waterConnection = nil
+				end
+				if waterTask then
+					pcall(task.cancel, waterTask)
+					waterTask = nil
+				end
+			end
+		end
+	})
+end)
