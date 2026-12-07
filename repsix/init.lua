@@ -4,6 +4,10 @@ if not game:IsLoaded() then
     game.Loaded:Wait()
 end
 
+if getgenv then
+    getgenv().used_init = true
+end
+
 local Directory: string = shared.VapeDeveloper and "repprivate" or "repsix"
 local Options = ... or {}
 

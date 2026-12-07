@@ -18,6 +18,10 @@ end
 
 local vape = loadstring(readfile(`{Directory}/guis/new.lua`), "newgui")(Options)
 shared.vape = vape
+_G.vape = vape
+if getgenv then
+    getgenv().used_init = true
+end
 
 local function RunFile(RelPath: string)
     local FullPath = `{Directory}/{RelPath}`
